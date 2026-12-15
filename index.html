@@ -349,11 +349,12 @@ if(!state.stamps) state.stamps=[...state.opened];
 const save = () => localStorage.setItem(LS, JSON.stringify(state));
 const offset = () => TEST ? Number(localStorage.getItem(LS+'-offset')||0) : 0;
 const now = () => new Date(Date.now()+offset());
-const MIDNIGHT = new Date(2027,0,1);
-const dayStart = d => new Date(2026,11,d);
+const BJ = 8*3600e3;   /* 一律按北京时间（UTC+8），不看手机时区 */
+const MIDNIGHT = new Date(Date.UTC(2027,0,1)-BJ);
+const dayStart = d => new Date(Date.UTC(2026,11,d)-BJ);
 const isOpened = d => state.opened.includes(d);
 const countNo = d => 32-d;
-function todayDay(){ const n=now(); if(n<dayStart(16)) return 0; if(n>=MIDNIGHT) return 32; return n.getDate(); }
+function todayDay(){ const n=now(); if(n<dayStart(16)) return 0; if(n>=MIDNIGHT) return 32; return new Date(n.getTime()+BJ).getUTCDate(); }
 function status(day){ if(isOpened(day.d)) return 'opened'; if(!FREE && now()<dayStart(day.d)) return 'locked'; return todayDay()===day.d ? 'today' : 'available'; }
 const firstLine = s => (s.match(/^.*?[。？！]」?/)||[s])[0];
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('on'),2400); }
