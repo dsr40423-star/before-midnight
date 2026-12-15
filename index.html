@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>零点之前 · Before Midnight</title>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,500;1,6..96,800&family=Noto+Serif+SC:wght@500;900&display=swap" rel="stylesheet" media="print" onload="this.media=&#39;all&#39;">
+<script>addEventListener('load',function(){setTimeout(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,6..96,500;1,6..96,800&family=Noto+Serif+SC:wght@500;900&display=swap';document.head.appendChild(l)},1500)})</script>
 <style>
 :root{--wall:#112b2a;--cream:#ead9b0;--gold:#dba65c;--red:#a63a28;--ink:#23170f;--num:'Bodoni Moda',Didot,serif;--pop:cubic-bezier(.3,1.5,.5,1);--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -401,6 +401,9 @@ cover.addEventListener('click',e=>{ clearTimeout(talkT); const i=hit(e.clientX,e
   const nogl=()=>cover.classList.add('nogl');
   if(!window.COVER_MASK) return nogl();
   const c=$('alive'), gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true}); if(!gl) return nogl();
+  /* 按屏幕实际需要的大小画（手机上比原来小很多），太卡会自动再降 */
+  const fit=w=>{ c.width=Math.round(w); c.height=Math.round(w*941/1672); gl.viewport(0,0,c.width,c.height); };
+  fit(Math.min(1672, Math.max(560, (cover.getBoundingClientRect().width||innerWidth)*Math.min(devicePixelRatio||1,2))));
   const f=n=>n.toFixed(1);
   const body=CAST.map((o,i)=>{ const [hx,hy,hr]=o.head, [ax,ay,bx,by,er]=o.eyes;
     return `{ vec2 L=look[${i}]; float w=exp(-dot(p-vec2(${f(hx)},${f(hy)}),p-vec2(${f(hx)},${f(hy)}))/${f(hr*hr*.6)});
@@ -427,7 +430,7 @@ cover.addEventListener('click',e=>{ clearTimeout(talkT); const i=hit(e.clientX,e
     gl_FragColor=vec4(mix(ghost,night,amt)*a,a); }`;
   const sh=(ty,src)=>{ const o=gl.createShader(ty); gl.shaderSource(o,src); gl.compileShader(o); return o; };
   const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ console.warn(gl.getProgramInfoLog(pr)); return; }
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ console.warn(gl.getProgramInfoLog(pr)); return nogl(); }
   gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const at=gl.getAttribLocation(pr,'a'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
@@ -441,10 +444,17 @@ cover.addEventListener('click',e=>{ clearTimeout(talkT); const i=hit(e.clientX,e
     let born=0;
     const cur=new Float32Array(8), sel=new Float32Array(4); let fade=0;
     const clamp=v=>Math.max(-1,Math.min(1,v));
+    let lastT=0, acc=0, cnt=0, lvl=0, dead=false;
     requestAnimationFrame(function loop(ms){
+      if(dead) return;
       requestAnimationFrame(loop);
       born=born||ms;
       const r=cover.getBoundingClientRect(); if(r.bottom<0||$('viewer').classList.contains('on')) return;
+      const phone=innerWidth<768;
+      if(phone&&ms-lastT<30) return;   /* 手机上 30 帧就够了 */
+      if(lastT){ const dt=ms-lastT; if(dt<400){ acc+=dt; if(++cnt===40){ const avg=acc/cnt; acc=cnt=0;
+        if(avg>(phone?58:40)){ if(++lvl===1) fit(c.width*.6); else { dead=true; nogl(); return; } } } } }
+      lastT=ms;
       const t=ms/1000, idle=performance.now()-seen>3500, k=Math.max(r.width/IW,r.height/IH), m=innerWidth<768;
       CAST.forEach((o,i)=>{
         const sx=r.left+(r.width-IW*k)*(m?1:0)+o.head[0]*k, sy=r.top+(r.height-IH*k)*(m?.5:.3)+o.head[1]*k;
@@ -458,7 +468,7 @@ cover.addEventListener('click',e=>{ clearTimeout(talkT); const i=hit(e.clientX,e
       gl.drawArrays(gl.TRIANGLES,0,3);
       c.dataset.live='1';
     });
-  });
+  }).catch(nogl);
 })();
 
 /* ================= 一面挂画的墙 ================= */
@@ -736,16 +746,21 @@ function show(day, done){
   plate.querySelectorAll('video').forEach(v=>v.remove());
   const still=(from)=>{ if(!day.pro&&current&&current.day===day&&live&&!RM) live.play(plate,media(day.d),{from}).catch(()=>{}); };
   if(RM) return done();
-  const v=document.createElement('video'); v.muted=day.d!==16; v.playsInline=true; v.preload='auto'; v.src=`images/motion/${media(day.d)}.mp4`;
+  const pre=current&&current.day===day&&current.pre, v=pre||document.createElement('video');
+  v.muted=day.d!==16; v.playsInline=true; v.preload='auto'; if(!pre) v.src=`images/motion/${media(day.d)}.mp4`;
   const noVideo=()=>{ v.remove(); still(); setTimeout(done,2500); };   /* 只有第一夜的爆炸有声 */
   v.onerror=noVideo;
-  v.oncanplay=()=>{ v.oncanplay=null; if(!current||current.day!==day) return v.remove(); live&&live.stop(); v.classList.add('on'); v.play().catch(()=>{ v.muted=true; v.play().catch(noVideo); }); };
+  let started=false;
+  const go=()=>{ if(started) return; started=true; v.oncanplay=null; if(!current||current.day!==day) return v.remove(); live&&live.stop(); v.classList.add('on'); v.play().catch(()=>{ v.muted=true; v.play().catch(noVideo); }); };
+  v.oncanplay=go;
   v.onended=()=>{ done(); still(day.d===16?5:0); setTimeout(()=>{ v.classList.remove('on'); setTimeout(()=>v.remove(),900); },500); };
   plate.appendChild(v);
+  if(v.error) noVideo(); else if(v.readyState>=3) go();   /* 提前下好的情况 */
 }
 function step(n){ [...$('steps').children].forEach((s,i)=>s.classList.toggle('now',i===n)); }
 function openDay(day, first){
   current={day,first,fresh:false};
+  if(first&&!RM){ const pre=document.createElement('video'); pre.muted=day.d!==16; pre.playsInline=true; pre.preload='auto'; pre.src=`images/motion/${media(day.d)}.mp4`; current.pre=pre; }   /* 先下载，等上完色就不用再等 */
   const v=$('viewer'), stage=$('stage'), plate=$('plate');
   $('vWhen').textContent=day.final?`1 月 1 日 00:00 · ${day.place}`:day.pro?`12 月 15 日 · 序章 · ${day.place}`:`12 月 ${day.d} 日 · 第 ${day.d-15} 晚 · ${day.place}`;
   $('vNum').textContent=countNo(day.d);
@@ -801,6 +816,7 @@ function tale(day){
 }
 function closeDay(){
   if(!current) return;
+  if(current.pre){ current.pre.removeAttribute('src'); current.pre.load(); }
   const {day}=current, fresh=state.opened.includes(day.d)&&!state.stamped?.includes(day.d); current=null;
   $('viewer').classList.remove('on'); document.body.style.overflow=''; live&&live.stop(); $('plate').innerHTML='';
   $('stage').querySelectorAll('#paint,.lid').forEach(n=>n.remove()); clearTools();
