@@ -235,7 +235,6 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 <div class="finale" id="finale"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="images/cover.js"></script>
 <script src="images/cover-mask.js"></script>
 <script src="images/wall/frames.js?v=2"></script>
 <script src="live.js"></script>
@@ -400,7 +399,7 @@ cover.addEventListener('click',e=>{ clearTimeout(talkT); const i=hit(e.clientX,e
 /* heads lean and eyes move towards the pointer; the others fade while one is picked */
 (function alive(){
   const nogl=()=>cover.classList.add('nogl');
-  if(!window.COVER || !window.COVER_MASK) return nogl();
+  if(!window.COVER_MASK) return nogl();
   const c=$('alive'), gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true}); if(!gl) return nogl();
   const f=n=>n.toFixed(1);
   const body=CAST.map((o,i)=>{ const [hx,hy,hr]=o.head, [ax,ay,bx,by,er]=o.eyes;
@@ -434,7 +433,7 @@ cover.addEventListener('click',e=>{ clearTimeout(talkT); const i=hit(e.clientX,e
   const at=gl.getAttribLocation(pr,'a'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
   const U={}; ['look','poke','sel','t','fade','intro','tex','msk'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
   const load=src=>new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=no; im.src=src; });
-  Promise.all([load(window.COVER),load(window.COVER_MASK)]).then(ims=>{
+  Promise.all([load('images/cover.webp'),load(window.COVER_MASK)]).then(ims=>{
     ims.forEach((im,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
       [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(([k,v])=>gl.texParameteri(gl.TEXTURE_2D,k,v));
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im); });
@@ -505,7 +504,7 @@ function frameHTML(day,L){
   const inside = st==='opened' ? `<img src="images/frame/${d}.jpg" alt="" loading="lazy" draggable="false">`
     : `<span class="num">${countNo(d)}</span>${st==='today'?'<small>划开</small>':''}`;
   return `<button class="fr ${st}" data-d="${d}" style="left:${pc(x,L.W)};top:${pc(y,L.H)};width:${pc(w,L.W)}" aria-label="12月${d}日 ${title||'还没到'}">
-    <img src="images/wall/f${d}.png" alt="" draggable="false">
+    <img src="images/wall/f${d}.png" width="${F.W}" height="${F.H}" alt="" loading="lazy" decoding="async" draggable="false">
     <span class="hole" style="left:${F.x}%;top:${F.y}%;width:${F.w}%;height:${F.h}%;--m:url(${F.m})">${inside}</span>
     <span class="cap"><i>12.${d}</i>${title}</span></button>`;
 }
