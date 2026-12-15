@@ -538,7 +538,7 @@ function renderSummit(){
 function renderBag(){
   const t=todayDay(), c=state.opened.filter(d=>d>15).length, todays=byDay(t);
   $('calMeta').textContent = `十六幅画，十六个晚上 · 已点亮 ${c}`;
-  $('lead').textContent = t===0 ? '12 月 16 日，第一幅画醒来。' : t===32 ? '新年到了。山顶有人在等你。' : `今晚是倒数第 ${countNo(t)} 晚 · ${isOpened(t)?todays.title:HOOK[t]}`;
+  $('lead').textContent = t===0 ? '今天是 12 月 15 日，序章已经醒了。' : t===32 ? '新年到了。山顶有人在等你。' : `今晚是倒数第 ${countNo(t)} 晚 · ${isOpened(t)?todays.title:HOOK[t]}`;
   $('cta').textContent = t===0 ? (isOpened(15)?'重看序章':'划开序章') : t===32 ? '上山顶' : isOpened(t) ? '重看今天' : '划开今天';
 }
 function renderPro(){
