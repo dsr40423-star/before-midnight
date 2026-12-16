@@ -185,7 +185,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
  .v-inner{min-width:0;max-width:none;padding-top:66px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
-#lead{display:none}   /* 首页只留倒计时 */
+#lead{display:none}
+.saver{position:fixed;inset:0;z-index:80;display:grid;place-content:center;justify-items:center;gap:16px;padding:20px;background:#050c0cf2;text-align:center}
+.saver img{width:min(300px,72vw);height:auto;filter:drop-shadow(0 20px 30px #000c);-webkit-touch-callout:default;user-select:auto}
+.saver p{font-size:14px;line-height:1.9;color:var(--cream)}
+.saver .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.saver a.pill{text-decoration:none}   /* 首页只留倒计时 */
 </style></head>
 <body>
 
@@ -615,6 +620,30 @@ function stampSVG(day){
     <g transform="translate(166 188) rotate(-14)" opacity=".72"><circle r="31" fill="#efe3c4" fill-opacity=".55" stroke="#2a1c10" stroke-width="1.6"/><circle r="25" fill="none" stroke="#2a1c10" stroke-width=".8"/>
     <text y="-5" text-anchor="middle" font-size="9" fill="#2a1c10">零点之前</text><text y="12" text-anchor="middle" font-size="15" font-style="italic" font-family="Bodoni Moda,Didot,serif" fill="#2a1c10">${day.final?'1.1':'12.'+day.d}</text></g></svg>`;
 }
+/* 把邮票做成一张图片，让人保存：电脑点下载，手机长按图片（微信里也行） */
+const stampName = day => day.final ? '1月1日' : '12月'+day.d+'日';
+async function stampPNG(day){
+  const blob=await (await fetch(`images/frame/${day.d}.jpg`)).blob();
+  const data=await new Promise(ok=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.readAsDataURL(blob); });
+  const svg=stampSVG(day)
+    .replace('<svg class="stamp" viewBox','<svg xmlns="http://www.w3.org/2000/svg" font-family="Songti SC,Noto Serif SC,STSong,SimSun,serif" width="600" height="744" viewBox')
+    .replace(`href="images/frame/${day.d}.jpg"`,`href="${data}"`);
+  const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); });
+  const c=document.createElement('canvas'); c.width=600; c.height=744; c.getContext('2d').drawImage(img,0,0,600,744);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(),'image/png'));
+}
+async function saveStamp(day){
+  if(!hasStamp(day.d)) return;
+  let url;
+  try{ url=URL.createObjectURL(await stampPNG(day)); }catch(e){ return toast('这枚邮票暂时保存不了，请稍后再试'); }
+  const box=document.createElement('div'); box.className='saver'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','保存邮票');
+  box.innerHTML=`<img src="${url}" alt="${day.title}的邮票"><p>手机：长按图片，选「保存图片」<br>电脑：点下面的按钮</p>
+    <div class="row"><a class="pill" href="${url}" download="零点之前-邮票-${stampName(day)}.png">下载图片</a><button class="pill" type="button">关闭</button></div>`;
+  const shut=()=>{ box.remove(); URL.revokeObjectURL(url); removeEventListener('keydown',esc); };
+  const esc=e=>{ if(e.key==='Escape') shut(); };
+  box.querySelector('button').onclick=shut; box.addEventListener('click',e=>{ if(e.target===box) shut(); }); addEventListener('keydown',esc);
+  document.body.appendChild(box); box.querySelector('button').focus();
+}
 function renderChip(){ $('chip').innerHTML=`邮票册<b>${ALL.filter(x=>hasStamp(x.d)).length}</b>/${ALL.length}`; }
 function collect(day){
   if(hasStamp(day.d)) return;
@@ -795,7 +824,7 @@ function reveal(day){
   $('hint').textContent=hasStamp(day.d)?'往下看故事':'看完这段，邮票就是你的了';
   const mine=current;
   show(day, ()=>{
-    if(current!==mine||mine.awarded) return; mine.awarded=true; step(3); collect(day); $('hint').textContent='往下看故事'; if($('toNY')) $('toNY').hidden=false;
+    if(current!==mine||mine.awarded) return; mine.awarded=true; step(3); collect(day); $('hint').textContent='往下看故事'; if($('toNY')) $('toNY').hidden=false; if($('saveStamp')) $('saveStamp').hidden=false;
     if(day.final) setTimeout(()=>{ if(current===mine) runFinale(true); }, RM?600:3200);
   });
   tale(day);
@@ -808,10 +837,11 @@ function tale(day){
     <p class="log">${day.log}${who?` —— ${who} 记`:''}</p>
     <p class="item">${svgIcon(day.ic,1.4)}<span>这一天带走了：${day.item}</span></p>
     <p class="next">${day.final?'零点到了。':next?'下一幅 · '+HOOK[next.d]:'下一幅画，零点才出现。'}</p>
-    <div class="acts"><button class="pill" id="back">${current.fresh?'挂回墙上':'回到墙上'}</button><button class="again" id="redo">重新划开</button>${day.final?`<button class="again" id="toNY" ${hasStamp(32)?'':'hidden'}>去看 2027</button>`:''}</div>
+    <div class="acts"><button class="pill" id="back">${current.fresh?'挂回墙上':'回到墙上'}</button><button class="again" id="redo">重新划开</button><button class="again" id="saveStamp" ${hasStamp(day.d)?'':'hidden'}>保存邮票</button>${day.final?`<button class="again" id="toNY" ${hasStamp(32)?'':'hidden'}>去看 2027</button>`:''}</div>
   </article>`;
   $('back').onclick=closeDay;
   $('redo').onclick=()=>openDay(day,true);
+  $('saveStamp').onclick=()=>saveStamp(day);
   if(day.final) $('toNY').onclick=()=>runFinale(true);
 }
 function closeDay(){
